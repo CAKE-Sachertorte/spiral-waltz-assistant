@@ -77,13 +77,18 @@ public struct SceneClassifier {
         let topics = Self.topicLabels
         if (labels.contains("返回") && !labels.isDisjoint(with: topics)) || labels.intersection(topics).count >= 2 { return make(.topics, left) }
         // Only buttons in the known answer bands. Never turn an arbitrary paragraph into a choice.
-        let choices = visible.filter {
+        let candidates = visible.filter {
             ((wideLayout ? 0.30 : 0.39)...0.72).contains($0.center.y) && ($0.center.x < 0.38 || $0.center.x > 0.70)
-                && normalize($0.text) != "玛格达" && database.character(named: $0.text) == nil
+                && normalize($0.text) != "玛格达" && database.badgeName(from: $0.text) == nil
                 && $0.rect.width < 0.43 && (1...10).contains(normalize($0.text).count)
                 && !["返回", "跳过", "跳舞", "主动比美", "打听情报", "好感度问答", "神秘商店", "和他聊聊", "一会儿再见"].contains(normalize($0.text))
-        }.sorted { $0.center.y < $1.center.y }
-        if (3...4).contains(choices.count) { return make(.answers, choices) }
+        }
+        // Answers occupy one column. A badge misread or decorative glyph on the
+        // opposite side must not become a fifth choice and turn a quiz into dialogue.
+        let columns = [candidates.filter { $0.center.x < 0.38 }, candidates.filter { $0.center.x > 0.70 }]
+            .filter { (3...4).contains($0.count) }
+        if columns.count == 1, let choices = columns.first { return make(.answers, choices.sorted { $0.center.y < $1.center.y }) }
+        if columns.count > 1 { return make(.unknown) }
         // Prefer the actual competition skip button over the dialogue heuristic.
         let danceSkip = visible.contains { normalize($0.text) == "跳过" && $0.center.x > 0.70 && $0.center.y > 0.70 }
         if key.contains("总分") || danceSkip { return make(.danceScene) }

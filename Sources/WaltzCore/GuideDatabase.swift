@@ -16,7 +16,7 @@ public struct QuizAnswer {
     public var question: String
 }
 public struct GuideDatabase: Codable {
-    public static let decliningChatNames: Set<String> = ["琳娜", "劳伦斯"]
+    public static let decliningChatNames: Set<String> = ["琳娜", "劳伦斯", "巴伐伦卡大公"]
     public var source: String
     public var sha256: String
     public var characters: [CharacterGuide]

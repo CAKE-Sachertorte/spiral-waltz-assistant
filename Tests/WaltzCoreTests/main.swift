@@ -10,6 +10,11 @@ func XCTAssertNil<T>(_ value: T?, file: String = #filePath, line: Int = #line) {
     assertions += 1
     if value != nil { failures += 1; print("FAIL \(file):\(line): expected nil") }
 }
+let dec01 = Dec01Tests()
+dec01.testBadgeAndOppositeColumnNoiseAreNotFifthAnswers()
+dec01.testActualNativeQuizzesChooseAnswersInsteadOfAdvancingDialogue()
+dec01.testPetSingleCharactersAreRecoveredAcrossBothCaptureLayouts()
+dec01.testDukeLeavesWithoutAChatGuideAndKeepsFamilyMembersSeparate()
 let nov28 = Nov28Tests()
 nov28.testNaerBadgeAndIntelligenceAcrossSizes()
 nov28.testAlminasTopicsDoNotBecomeAnUnstartedQuiz()

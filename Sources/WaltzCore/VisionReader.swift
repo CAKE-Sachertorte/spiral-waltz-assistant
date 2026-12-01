@@ -68,6 +68,7 @@ public final class VisionReader {
         request.usesLanguageCorrection = false
         request.minimumTextHeight = 0.008
         request.customWords = database.characters.flatMap { [$0.name] + $0.aliases } + Array(SceneClassifier.menuLabels) + ["和她聊聊", "返回", "军事", "风物", "冒险", "人际", "艺术", "时尚", "娱乐", "商业", "政治", "神秘", "玛格达", "冈萨洛·乔卡瑟尔", "琳娜·乔卡瑟尔", "劳伦斯·乔卡瑟尔", "玛菲利娅", "玛菲利娅·赫尔"]
+        request.customWords = (request.customWords ?? []) + Array(GuideDatabase.decliningChatNames)
         try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
         var lines = (request.results ?? []).compactMap { observation -> TextBox? in
             guard let text = observation.topCandidates(1).first else { return nil }
@@ -184,10 +185,13 @@ public final class VisionReader {
             }
         }
         let result = classifier.classify(lines: lines, heartScores: scores, skip: skip, wideLayout: wideLayout)
-        if !preferOptions && result.scene == .answers, let quiz = try readOptions(image) { return quiz }
+        // A focused pass can read the options but miss the badge. Reuse the name
+        // recovered by the full pass instead of discarding those valid options.
+        let possibleQuiz = result.scene == .answers || (result.character != nil && result.hearts == 3 && [.dialogue, .unknown].contains(result.scene))
+        if possibleQuiz, let quiz = try readOptions(image, badgeLines: lines) { return quiz }
         return result
     }
-    private func readOptions(_ image: CGImage) throws -> Observation? {
+    private func readOptions(_ image: CGImage, badgeLines: [TextBox] = []) throws -> Observation? {
         let classifier = SceneClassifier(database: database)
         let wideLayout = Double(image.width) / Double(image.height) > 0.52
         let optionY = wideLayout ? 0.29 : 0.38
@@ -196,8 +200,14 @@ public final class VisionReader {
         for region in [UnitRect(x: 0.015, y: optionY, width: 0.40, height: optionHeight),
                        UnitRect(x: 0.65, y: optionY, width: 0.35, height: optionHeight)] {
             var lines = try regionLines(image, region: region)
-            let first = classifier.classify(lines: lines, heartScores: [], skip: false, wideLayout: wideLayout)
-            guard first.scene == .answers else { continue }
+            var first = classifier.classify(lines: lines, heartScores: [], skip: false, wideLayout: wideLayout)
+            if first.scene != .answers {
+                // Small text may leave fewer than three boxes, so retry before the
+                // answer-page guard. Coordinates remain tied to the original pixels.
+                let retry = try regionLines(image, region: region, minimumWidth: 600)
+                let recovered = classifier.classify(lines: retry, heartScores: [], skip: false, wideLayout: wideLayout)
+                if recovered.scene == .answers { lines = retry; first = recovered }
+            }
             if first.buttons.count == 3 {
                 // A tiny crop shift can recover a single-character option dropped by Vision.
                 // Adopt it only when it reveals a complete, known four-option question.
@@ -210,21 +220,62 @@ public final class VisionReader {
             }
             // Restrict a retry's vocabulary to a question identified by multiple exact
             // choices. Only adopt a complete distinct set; never infer the unread answer.
-            let keys = first.buttons.map { GuideDatabase.answerKey($0.text) }
+            // Two exact options can identify the question even when the third row
+            // was omitted, before the generic three-choice scene guard can pass.
+            let keys = lines.filter { $0.confidence >= 0.25 }.map { GuideDatabase.answerKey($0.text) }
             let candidates = database.questions.filter { q in
                 let known = Set(q.answers.values.flatMap { $0 }.map(GuideDatabase.answerKey))
-                return keys.filter { known.contains($0) }.count >= 2
+                return Set(keys).intersection(known).count >= 2
             }
             if candidates.count == 1, let question = candidates.first {
                 let known = Set(question.answers.values.flatMap { $0 }.map(GuideDatabase.answerKey))
                 if keys.count != question.answers.count || !keys.allSatisfy({ known.contains($0) }) {
                     let words = question.answers.values.flatMap { $0 } + ["隐身魔法"]
-                    let retry = try regionLines(image, region: region, words: words)
-                    let recovered = classifier.classify(lines: retry, heartScores: [], skip: false, wideLayout: wideLayout).buttons.map { GuideDatabase.answerKey($0.text) }
-                    if recovered.count == question.answers.count && Set(recovered).count == recovered.count && recovered.allSatisfy({ known.contains($0) }) { lines = retry }
+                    var samples = lines
+                    for minimumWidth in [0, 200, 400, 600] {
+                        if minimumWidth > 0 && Double(minimumWidth) <= region.width * Double(image.width) { continue }
+                        let retry = try regionLines(image, region: region, words: words, minimumWidth: minimumWidth)
+                        samples += retry
+                        let recovered = classifier.classify(lines: retry, heartScores: [], skip: false, wideLayout: wideLayout).buttons.map { GuideDatabase.answerKey($0.text) }
+                        if recovered.count == question.answers.count && Set(recovered).count == recovered.count && recovered.allSatisfy({ known.contains($0) }) { lines = retry; break }
+                    }
+                    let current = classifier.classify(lines: lines, heartScores: [], skip: false, wideLayout: wideLayout).buttons.map { GuideDatabase.answerKey($0.text) }
+                    if current.count != question.answers.count || !current.allSatisfy({ known.contains($0) }) {
+                        // A single-character misread can survive whole-column OCR.
+                        // Re-read its actual row; never substitute an unseen answer.
+                        var repaired: [TextBox] = []
+                        func merge(_ boxes: [TextBox]) {
+                            for b in boxes where b.confidence >= 0.25 && known.contains(GuideDatabase.answerKey(b.text)) {
+                                repaired.removeAll { abs($0.center.y - b.center.y) < 0.025 }
+                                repaired.append(b)
+                            }
+                        }
+                        merge(samples)
+                        var retried: [Double] = []
+                        for row in samples where row.confidence >= 0.25 && !known.contains(GuideDatabase.answerKey(row.text))
+                            && (1...10).contains(normalize(row.text).count) {
+                            guard !retried.contains(where: { abs($0 - row.center.y) < 0.025 }) else { continue }
+                            retried.append(row.center.y)
+                            // Small crop offsets change Vision's single-glyph detection.
+                            // Keep all accepted boxes tied to their measured row positions.
+                            for offset in [0.0, -0.005, 0.005] {
+                                let y = max(region.y, floor(row.center.y * 200) / 200 - 0.03 + offset)
+                                let strip = UnitRect(x: region.x, y: y, width: region.width, height: min(0.065, region.y + region.height - y))
+                                merge(try regionLines(image, region: strip, words: words, minimumWidth: 400))
+                            }
+                        }
+                        let recovered = classifier.classify(lines: repaired, heartScores: [], skip: false, wideLayout: wideLayout).buttons.map { GuideDatabase.answerKey($0.text) }
+                        if recovered.count == question.answers.count && Set(recovered).count == recovered.count && recovered.allSatisfy({ known.contains($0) }) { lines = repaired }
+                    }
                 }
             }
+            guard classifier.classify(lines: lines, heartScores: [], skip: false, wideLayout: wideLayout).scene == .answers else { continue }
             lines += try regionLines(image, region: UnitRect(x: 0.015, y: wideLayout ? 0.66 : 0.706, width: 0.97, height: wideLayout ? 0.09 : 0.055))
+            lines += badgeLines.filter {
+                $0.confidence >= 0.25 && (0.66...0.82).contains($0.center.y)
+                    && (($0.center.x > 0.48 && database.badgeName(from: $0.text) != nil)
+                        || ($0.center.x < 0.48 && normalize($0.text) == "玛格达"))
+            }
             let quiz = classifier.classify(lines: lines, heartScores: try recognizedHeartScores(image, lines: lines), skip: false, wideLayout: wideLayout)
             guard quiz.scene == .answers, let name = quiz.character else { continue }
             if name == "玛格达" {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>舞会助手 v1.3.8 · 发布说明</title>
+<title>舞会助手 v1.3.9 · 发布说明</title>
 <style>
   :root{
     --bg:#f6f7f9; --card:#ffffff; --ink:#1f2330; --sub:#5b6270; --line:#e8eaef;
@@ -74,7 +74,7 @@
 <div class="wrap">
   <div class="card">
     <div class="hero">
-      <span class="badge">v1.3.8 · 开源发布</span>
+      <span class="badge">v1.3.9 · 开源发布</span>
       <h1>舞会助手 Waltz Assistant</h1>
       <p class="lede">为《螺旋圆舞曲》舞会流程准备的 macOS 小助手。自动处理聊天、情报与好感问答，让重复操作轻松一点。画面识别与决策均在本机完成，无需 API Key，不上传截图。</p>
     </div>
@@ -90,15 +90,17 @@
       </ul>
 
       <h2>更新与纠错日志</h2>
-      <p><b>v1.3.8 · 2026-11-28</b><br>同时适用于 Mac 游戏客户端与 iPhone 镜像。</p>
+      <p><b>v1.3.9 · 2026-12-01</b><br>同时适用于 Mac 游戏客户端与 iPhone 镜像。</p>
       <ul>
-        <li><b>娜尔铭牌：</b>补读较小采集尺寸下容易漏掉或误读的短名字，避免停在人物菜单、满心后无法继续收集情报。</li>
-        <li><b>阿尔米纳斯话题页：</b>独立重读「返回」和话题标签，修复聊天话题被误判为「未发起的问答」而停止的问题；识别到「冒险」等偏好话题后继续聊天。</li>
-        <li>铭牌与话题仍以实际读到的已知文字为准；未确认人物或问答答案时等待或停止。</li>
+        <li><b>问答页识别：</b>左右答案列分别识别，铭牌与装饰文字不再混入答案；修复白星、琉等人物的问答页被当成对白、反复点击中央的问题。</li>
+        <li><b>动物问答：</b>增强不同采集尺寸下「狗／鸟／猫／马」的单字补读，修复「鸟」漏读或误读、选项不全导致答案匹配失败的问题。补读确认完整选项后按现有攻略作答。</li>
+        <li><b>巴伐伦卡大公：</b>加入不接受聊天的人物处理，识别后点击「一会儿再见」；开启自动切人时继续闲逛。琉、雷斯林等同家族人物仍按各自攻略处理。</li>
       </ul>
       <details>
-        <summary>查看 v1.3.7 及此前修订</summary>
+        <summary>查看 v1.3.8 及此前修订</summary>
         <ul>
+          <li>补读较小采集尺寸下的娜尔铭牌，恢复满心后的情报接续。</li>
+          <li>独立重读返回与话题标签，修复阿尔米纳斯话题页误判问答，以及「冒险」话题整行漏读。</li>
           <li>兼容冈萨洛铭牌被读成「网萨洛」，通过窄条重读减少立绘和对白干扰。</li>
           <li>偷听事件按界面结构选下方第二项，菜单与事件稳定判断排除时钟和对白干扰。</li>
           <li>自动切人上限为 1000 次点击或 90 分钟，单人模式为 80 次点击或 8 分钟，均以先到者为准。</li>
@@ -116,16 +118,16 @@
 
       <h2>下载</h2>
       <div class="dl">
-        <a href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/download/v1.3.8/WaltzAssistant-v1.3.8-mac-arm64.zip">
+        <a href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/download/v1.3.9/WaltzAssistant-v1.3.9-mac-arm64.zip">
           <div class="nm">Mac 应用包 · Apple Silicon</div>
-          <div class="sz">WaltzAssistant-v1.3.8-mac-arm64.zip</div>
+          <div class="sz">WaltzAssistant-v1.3.9-mac-arm64.zip</div>
         </a>
-        <a href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/download/v1.3.8/WaltzAssistant-v1.3.8-source.zip">
+        <a href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/download/v1.3.9/WaltzAssistant-v1.3.9-source.zip">
           <div class="nm">源码包</div>
-          <div class="sz">WaltzAssistant-v1.3.8-source.zip</div>
+          <div class="sz">WaltzAssistant-v1.3.9-source.zip</div>
         </a>
       </div>
-      <a class="btn" href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/tag/v1.3.8">查看完整发布与下载</a>
+      <a class="btn" href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/tag/v1.3.9">查看完整发布与下载</a>
 
       <h2>系统要求</h2>
       <div class="meta">
