@@ -10,6 +10,13 @@ func XCTAssertNil<T>(_ value: T?, file: String = #filePath, line: Int = #line) {
     assertions += 1
     if value != nil { failures += 1; print("FAIL \(file):\(line): expected nil") }
 }
+let modes = EavesdropModeTests()
+modes.testAllListenAndAllDeclineUseMeasuredPositions()
+modes.testAlternatingCountsEventsRatherThanRetriesOrTextChanges()
+modes.testMissingListenChoiceWaitsWithoutConsumingAlternation()
+modes.testChangingModeAppliesToNextEventAndQuizStillWaits()
+modes.testAttachedEventSupportsAllThreeModes()
+modes.testExplicitDeclineLabelKeepsUpperChoiceWithoutHeroBadge()
 let dec01 = Dec01Tests()
 dec01.testBadgeAndOppositeColumnNoiseAreNotFifthAnswers()
 dec01.testActualNativeQuizzesChooseAnswersInsteadOfAdvancingDialogue()

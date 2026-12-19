@@ -1,5 +1,16 @@
 import Foundation
 
+public enum EavesdropMode: String, CaseIterable {
+    case listen, decline, alternating
+    public var title: String {
+        switch self {
+        case .listen: return "全选偷听"
+        case .decline: return "全选不偷听"
+        case .alternating: return "交替选择（一半一半）"
+        }
+    }
+}
+
 public struct UnitPoint: Codable, Equatable {
     public var x: Double
     public var y: Double

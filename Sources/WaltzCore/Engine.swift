@@ -5,6 +5,11 @@ public struct Engine {
     public static let center = UnitPoint(x: 0.5, y: 0.5)
     public private(set) var lockedCharacter: String?
     public var autoSwitch: Bool = false
+    public var eavesdropMode: EavesdropMode = .decline {
+        didSet { if oldValue != eavesdropMode { nextAlternatingListen = true } }
+    }
+    private var currentEventListens: Bool?
+    private var nextAlternatingListen = true
     public var isSwitching: Bool { phase == .switching || phase == .encounter }
     public var competitionActive: Bool { [.dance, .danceScene, .danceDialogue, .beauty, .beautyScene, .beautyDialogue, .encounter].contains(phase) }
     public let database: GuideDatabase
@@ -19,6 +24,9 @@ public struct Engine {
     public var quizActive: Bool { phase == .quiz }
     public init(database: GuideDatabase) { self.database = database }
     public mutating func next(_ o: Observation) -> Decision {
+        // Unknown/loading frames can interrupt the same event. Only an identified
+        // different screen ends it; retries and live mode changes keep its choice.
+        if ![.eavesdrop, .unknown, .loading].contains(o.scene) { currentEventListens = nil }
         if o.scene == .finished || SceneClassifier.wanderFinished(o.text) {
             return Decision(.done, normalize(o.text).contains("完成进度") ? "舞会已结束，停止" : "已与所有人见面，没有新人物，停止")
         }
@@ -57,11 +65,17 @@ public struct Engine {
             if phase == .quiz {
                 return Decision(.wait, "问答选项未完整识别，等待重读")
             }
-            let decline = choices.count == 2 ? choices[1] : choices.first { normalize($0.text) == "不偷听" }
-            guard let decline else {
-                return Decision(.wait, "等待不偷听选项")
+            let listens = currentEventListens ?? (eavesdropMode == .listen || (eavesdropMode == .alternating && nextAlternatingListen))
+            let selected = listens ? (choices.count == 2 ? choices[0] : nil)
+                : (choices.count == 2 ? choices[1] : choices.first { normalize($0.text) == "不偷听" })
+            guard let selected else {
+                return Decision(.wait, listens ? "等待完整偷听选项" : "等待不偷听选项")
             }
-            return Decision(.tap, "选择下方选项，不偷听", point: decline.center)
+            if currentEventListens == nil {
+                currentEventListens = listens
+                if eavesdropMode == .alternating { nextAlternatingListen.toggle() }
+            }
+            return Decision(.tap, listens ? "选择上方选项，偷听" : "选择下方选项，不偷听", point: selected.center)
         }
         if o.scene == .hub {
             guard let wander = o.buttons.first(where: { normalize($0.text) == "闲逛" }) else { return Decision(.wait, "等待闲逛按钮") }
@@ -129,10 +143,6 @@ public struct Engine {
         }
         // Before scene switch: handle switching-phase special buttons and stop conditions
         if isSwitching {
-            // Eavesdrop event: choose "不偷听" (the lower option)
-            if let noEavesdrop = findLine("不偷听") {
-                return Decision(.tap, "选择不偷听", point: noEavesdrop.center)
-            }
             // Ball hub menu: click 闲逛 regardless of scene classification
             if let wander = findLine("闲逛") {
                 decliningBeauty = nil

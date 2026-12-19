@@ -64,7 +64,7 @@ public struct SceneClassifier {
                 && database.character(named: $0.text) == nil
                 && !["跳过", "返回"].contains(normalize($0.text))
         }.sorted { $0.center.y < $1.center.y }
-        if protagonist && eventOptions.count == 2
+        if (protagonist || eventOptions.last.map { normalize($0.text) == "不偷听" } == true) && eventOptions.count == 2
             && eventOptions[1].center.y - eventOptions[0].center.y > 0.04 {
             return make(.eavesdrop, eventOptions)
         }

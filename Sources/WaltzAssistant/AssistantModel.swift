@@ -19,6 +19,13 @@ struct Calibration: Codable {
     @Published var calibrating = false
     @Published var dryRun = true
     @Published var autoSwitch = false
+    @Published var eavesdropMode = EavesdropMode(rawValue: UserDefaults.standard.string(forKey: "eavesdropMode") ?? "") ?? .decline {
+        didSet {
+            guard oldValue != eavesdropMode else { return }
+            UserDefaults.standard.set(eavesdropMode.rawValue, forKey: "eavesdropMode")
+            log("偷听模式：\(eavesdropMode.title)" + (running ? "；从下一次事件生效" : ""))
+        }
+    }
     @Published var nativeClient = UserDefaults.standard.bool(forKey: "nativeClient") {
         didSet {
             stop("画面来源已切换，请重新识别并校准")
@@ -120,6 +127,7 @@ struct Calibration: Codable {
                 guard !Task.isCancelled else { return }
                 show(observation, image: image)
                 var engine = Engine(database: database)
+                engine.eavesdropMode = eavesdropMode
                 let decision = engine.next(observation)
                 status = "预览：\(decision.message)"; log(status)
             } catch { status = error.localizedDescription; log(status) }
@@ -185,6 +193,7 @@ struct Calibration: Codable {
                 let competitionFrame = observation.scene == .danceScene || (engine.competitionActive && observation.scene == .unknown)
                 if stable < ((competitionFrame || observation.scene == .hub || observation.scene == .finished) ? 1 : 2) { try await Task.sleep(nanoseconds: 650_000_000); continue }
                 if (competitionFrame || fp == lastAction) && Date().timeIntervalSince(lastActionAt) < (competitionFrame ? 3.0 : 2.4) { try await Task.sleep(nanoseconds: 650_000_000); continue }
+                engine.eavesdropMode = eavesdropMode
                 let decision = engine.next(observation)
                 status = decision.message
                 if decision.kind == .wait {

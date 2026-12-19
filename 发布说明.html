@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>舞会助手 v1.3.9 · 发布说明</title>
+<title>舞会助手 v1.4.0 · 发布说明</title>
 <style>
   :root{
     --bg:#f6f7f9; --card:#ffffff; --ink:#1f2330; --sub:#5b6270; --line:#e8eaef;
@@ -74,7 +74,7 @@
 <div class="wrap">
   <div class="card">
     <div class="hero">
-      <span class="badge">v1.3.9 · 开源发布</span>
+      <span class="badge">v1.4.0 · 开源发布</span>
       <h1>舞会助手 Waltz Assistant</h1>
       <p class="lede">为《螺旋圆舞曲》舞会流程准备的 macOS 小助手。自动处理聊天、情报与好感问答，让重复操作轻松一点。画面识别与决策均在本机完成，无需 API Key，不上传截图。</p>
     </div>
@@ -90,15 +90,18 @@
       </ul>
 
       <h2>更新与纠错日志</h2>
-      <p><b>v1.3.9 · 2026-12-01</b><br>同时适用于 Mac 游戏客户端与 iPhone 镜像。</p>
+      <p><b>v1.4.0 · 2026-12-19</b><br>同时适用于 Mac 游戏客户端与 iPhone 镜像。</p>
       <ul>
-        <li><b>问答页识别：</b>左右答案列分别识别，铭牌与装饰文字不再混入答案；修复白星、琉等人物的问答页被当成对白、反复点击中央的问题。</li>
-        <li><b>动物问答：</b>增强不同采集尺寸下「狗／鸟／猫／马」的单字补读，修复「鸟」漏读或误读、选项不全导致答案匹配失败的问题。补读确认完整选项后按现有攻略作答。</li>
-        <li><b>巴伐伦卡大公：</b>加入不接受聊天的人物处理，识别后点击「一会儿再见」；开启自动切人时继续闲逛。琉、雷斯林等同家族人物仍按各自攻略处理。</li>
+        <li><b>偷听模式切换：</b>新增「全选偷听」「全选不偷听」「交替选择（一半一半）」三种模式，在界面的「偷听事件」下拉框选择，自动记住上次设置；默认全选不偷听。</li>
+        <li><b>交替规则：</b>每次重新运行从偷听开始，按「偷听 → 不偷听」轮换；连续交替的事件数为奇数时，两种选择相差一次。同一事件重试不会重复计数或改选另一项。</li>
+        <li><b>运行中调整：</b>支持直接修改模式，从下一次偷听事件生效。</li>
+        <li><b>识别补充：</b>明确出现「不偷听」且上方选项可见时，即使玛格达铭牌漏读也可使用三种模式。好感问答暂时只读到两个选项时仍等待补读。</li>
       </ul>
       <details>
-        <summary>查看 v1.3.8 及此前修订</summary>
+        <summary>查看 v1.3.9 及此前修订</summary>
         <ul>
+          <li>左右答案列分别识别，修复白星、琉问答页误判对白，以及动物题单字选项漏读。</li>
+          <li>巴伐伦卡大公不接受聊天，识别后告别，自动切人时继续闲逛。</li>
           <li>补读较小采集尺寸下的娜尔铭牌，恢复满心后的情报接续。</li>
           <li>独立重读返回与话题标签，修复阿尔米纳斯话题页误判问答，以及「冒险」话题整行漏读。</li>
           <li>兼容冈萨洛铭牌被读成「网萨洛」，通过窄条重读减少立绘和对白干扰。</li>
@@ -118,16 +121,16 @@
 
       <h2>下载</h2>
       <div class="dl">
-        <a href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/download/v1.3.9/WaltzAssistant-v1.3.9-mac-arm64.zip">
+        <a href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/download/v1.4.0/WaltzAssistant-v1.4.0-mac-arm64.zip">
           <div class="nm">Mac 应用包 · Apple Silicon</div>
-          <div class="sz">WaltzAssistant-v1.3.9-mac-arm64.zip</div>
+          <div class="sz">WaltzAssistant-v1.4.0-mac-arm64.zip</div>
         </a>
-        <a href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/download/v1.3.9/WaltzAssistant-v1.3.9-source.zip">
+        <a href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/download/v1.4.0/WaltzAssistant-v1.4.0-source.zip">
           <div class="nm">源码包</div>
-          <div class="sz">WaltzAssistant-v1.3.9-source.zip</div>
+          <div class="sz">WaltzAssistant-v1.4.0-source.zip</div>
         </a>
       </div>
-      <a class="btn" href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/tag/v1.3.9">查看完整发布与下载</a>
+      <a class="btn" href="https://github.com/CAKE-Sachertorte/spiral-waltz-assistant/releases/tag/v1.4.0">查看完整发布与下载</a>
 
       <h2>系统要求</h2>
       <div class="meta">
@@ -142,6 +145,7 @@
         <li>解压应用包，打开 <code>舞会助手.app</code>。启动游戏客户端或连接 iPhone 镜像，把游戏停在当前人物的<b>互动菜单</b>，确保铭牌、爱心与操作按钮清晰可见。</li>
         <li>在助手中点击「屏幕录制」和「辅助功能」，按提示到系统设置为<b>舞会助手</b>授权，再退出并重新打开助手。</li>
         <li>选择对应的「画面来源」，点击「识别窗口」，需要时用「拖框校准」圈出完整游戏内容，排除标题栏及两侧边框。再次识别，核对人物与爱心。</li>
+        <li>在「偷听事件」中选择全选偷听、全选不偷听或交替选择；运行中切换会从下一次偷听事件生效。</li>
         <li>保持「仅观察，不点击游戏」开启，点击「演练当前人物」，核对准备执行的第一步；此时不会点击游戏。</li>
         <li>确认无误后关闭「仅观察」，点击「运行当前人物」。不开启「自动切人」时，当前人物流程完成后停止；开启后会通过闲逛寻找下一位，直到识别到没有新人物的提示或遇到需要处理的情况。</li>
       </ol>
@@ -168,5 +172,7 @@
     </div>
   </div>
 </div>
+
+<footer id="icp-filing" style="clear:both;text-align:center;padding:24px 12px;font-size:12px;line-height:1.8;color:#69736f"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">京ICP备2026084008号-1</a></footer>
 </body>
 </html>

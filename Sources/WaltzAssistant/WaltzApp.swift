@@ -57,6 +57,11 @@ struct ContentView: View {
                 Divider()
                 Toggle("仅观察，不点击游戏", isOn: $model.dryRun).disabled(model.running)
                 Toggle("自动切人（完成后闲逛找下一位）", isOn: $model.autoSwitch).disabled(model.running)
+                Picker("偷听事件", selection: $model.eavesdropMode) {
+                    ForEach(EavesdropMode.allCases, id: \.self) { mode in Text(mode.title).tag(mode) }
+                }
+                Text("交替从偷听开始；运行中切换，从下一次事件生效。")
+                    .font(.caption2).foregroundStyle(.secondary)
                 HStack(spacing: 10) {
                     Button { model.start() } label: {
                         Label(model.dryRun ? "演练当前人物" : "运行当前人物", systemImage: "play.fill").frame(maxWidth: .infinity)
