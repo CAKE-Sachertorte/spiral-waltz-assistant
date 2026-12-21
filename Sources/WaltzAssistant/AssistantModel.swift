@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import UniformTypeIdentifiers
 import WaltzCore
 
 struct Calibration: Codable {
@@ -83,19 +84,24 @@ struct Calibration: Codable {
         if input { DesktopDriver.requestInput() } else { DesktopDriver.requestScreen() }
         refreshPermissions()
     }
-    func log(_ message: String) {
+    private var context: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "开发版"
+        return "舞会助手 v\(version) · \(nativeClient ? "Mac 游戏客户端" : "iPhone 镜像") · 自动切人=\(autoSwitch) · \(eavesdropMode.title)"
+    }
+    func log(_ message: String, detail: String = "") {
         let formatter = DateFormatter(); formatter.dateFormat = "HH:mm:ss"
         let row = "\(formatter.string(from: Date()))  \(message)"
         logs.append(row)
         if logs.count > 160 { logs.removeFirst(logs.count - 160) }
-        if let url = logURL, let bytes = (row + "\n").data(using: .utf8) {
+        let record = row + (detail.isEmpty ? "" : " | " + detail)
+        if let url = logURL, let bytes = (record + "\n").data(using: .utf8) {
             if !FileManager.default.fileExists(atPath: url.path) { try? bytes.write(to: url) }
             else if let handle = try? FileHandle(forWritingTo: url) { defer { try? handle.close() }; _ = try? handle.seekToEnd(); try? handle.write(contentsOf: bytes) }
         }
     }
-    func stop(_ reason: String = "已停止") {
+    func stop(_ reason: String = "已停止", detail: String = "") {
         generation = UUID(); task?.cancel(); task = nil
-        running = false; busy = false; status = reason; log(reason)
+        running = false; busy = false; status = reason; log(reason, detail: detail)
     }
     func calibrate(_ rect: UnitRect) {
         guard !running, let capture = latestCapture, rect.valid,
@@ -129,7 +135,7 @@ struct Calibration: Codable {
                 var engine = Engine(database: database)
                 engine.eavesdropMode = eavesdropMode
                 let decision = engine.next(observation)
-                status = "预览：\(decision.message)"; log(status)
+                status = "预览：\(decision.message)"; log(status, detail: DiagnosticLog.reading(observation, width: image.width, height: image.height))
             } catch { status = error.localizedDescription; log(status) }
         }
     }
@@ -161,7 +167,7 @@ struct Calibration: Codable {
         let token = UUID(); generation = token; running = true; calibrating = false
         if !dryRun { driver.activateMirror() }
         status = dryRun ? "仅观察：正在识别，不发送点击" : "运行中：请让 游戏窗口保持前台"
-        log(status)
+        log(status, detail: Date().ISO8601Format() + " " + context)
         task = Task { await loop(token) }
     }
     private func loop(_ token: UUID) async {
@@ -196,13 +202,17 @@ struct Calibration: Codable {
                 engine.eavesdropMode = eavesdropMode
                 let decision = engine.next(observation)
                 status = decision.message
+                let detail = DiagnosticLog.reading(observation, width: image.width, height: image.height)
+                    + " " + engine.progressSummary
                 if decision.kind == .wait {
+                    if waits == 0 { log(decision.message, detail: detail) }
                     waits += 1
                     let maxWaits = engine.isSwitching ? 30 : 12
                     if waits >= maxWaits { stop("连续无法可靠识别，已停止。请查看预览或重新校准。"); return }
                 } else {
-                    waits = 0; log(decision.message)
-                    if decision.kind == .done || decision.kind == .pause { stop(decision.message); return }
+                    waits = 0
+                    if decision.kind == .done || decision.kind == .pause { stop(decision.message, detail: detail); return }
+                    log(decision.message, detail: detail)
                     if dryRun { stop("仅观察：\(decision.message)；未发送点击"); return }
                     if fp == lastAction { repeatCount += 1 } else { repeatCount = 0 }
                     if repeatCount >= decision.maximumIdenticalTaps && !competitionFrame { stop("点击后界面没有变化，已停止"); return }
@@ -231,6 +241,21 @@ struct Calibration: Codable {
             }
         } catch is CancellationError { return }
         catch { if generation == token { stop(error.localizedDescription) } }
+    }
+    func exportLogs() {
+        guard !running, let logURL else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.nameFieldStringValue = "舞会助手日志-\(Int(Date().timeIntervalSince1970)).txt"
+        panel.message = "导出最近最多 3000 行操作与识别记录，可能跨多次运行。请检查后再分享。"
+        guard panel.runModal() == .OK, let destination = panel.url else { return }
+        do {
+            try DiagnosticLog.export(from: logURL, to: destination,
+                                     header: "导出时设置：\(context) · \(Date().ISO8601Format())")
+            status = "日志已导出：\(destination.lastPathComponent)"
+        } catch {
+            status = "日志导出失败：\(error.localizedDescription)"
+        }
     }
     func openLogs() {
         if let logURL { NSWorkspace.shared.activateFileViewerSelecting([logURL]) }

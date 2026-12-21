@@ -15,6 +15,14 @@ public struct Engine {
     public let database: GuideDatabase
     private enum Phase { case ready, chat, intelligence, quiz, dance, danceScene, danceDialogue, beauty, beautyScene, beautyDialogue, switching, encounter }
     private var phase: Phase = .ready
+    private var highestHearts = -1
+    private var stagnantTopics = 0
+    private var topicPending = false
+    private var intelAttempts = 0
+    private var awaitingDeparture = false
+    public var progressSummary: String {
+        "无进展话题=\(stagnantTopics) 情报尝试=\(intelAttempts)"
+    }
     private var chats = 0
     private var rerolls = 0
     private var answers = 0
@@ -79,6 +87,7 @@ public struct Engine {
         }
         if o.scene == .hub {
             guard let wander = o.buttons.first(where: { normalize($0.text) == "闲逛" }) else { return Decision(.wait, "等待闲逛按钮") }
+            awaitingDeparture = false
             decliningBeauty = nil
             phase = .switching
             return Decision(.tap, "点击闲逛，检索下一个人", point: wander.center)
@@ -128,8 +137,16 @@ public struct Engine {
                 guard database.character(named: newName) != nil else {
                     return Decision(.pause, "新人物\(newName)不在攻略库中，已停止")
                 }
+                if awaitingDeparture && newName == lockedCharacter {
+                    return Decision(.wait, "已告别，等待离开当前人物")
+                }
+                awaitingDeparture = false
+                // A contest may interrupt the same encounter. Only a new visit resets progress.
+                if newName != lockedCharacter || phase == .switching {
+                    chats = 0; answers = 0; danced = false; beautied = false; rerolls = 0
+                    highestHearts = -1; stagnantTopics = 0; topicPending = false; intelAttempts = 0
+                }
                 lockedCharacter = newName
-                chats = 0; answers = 0; danced = false; beautied = false; rerolls = 0
                 phase = .ready
             }
         }
@@ -153,21 +170,35 @@ public struct Engine {
         case .menu:
             guard o.character == name else { return Decision(.wait, "当前铭牌未可靠识别，等待确认人物") }
             guard let hearts = o.hearts else { return Decision(.wait, "爱心识别不确定，请检查校准") }
-            // Post-dance/beauty: menu reappeared after dance or beauty dialogue
-            if phase == .danceDialogue || phase == .beautyDialogue {
-                phase = .ready
-                // Don't stop — fall through to check if more actions remain (auto-switch)
-            }
+            let newBaseline = phase != .chat && !topicPending
             phase = .ready
+            // Count selected topics on return, never menu retries or topic rerolls.
+            if newBaseline || hearts > highestHearts || hearts == 3 {
+                stagnantTopics = 0
+            } else if topicPending {
+                stagnantTopics += 1
+            }
+            highestHearts = newBaseline ? hearts : max(highestHearts, hearts)
+            topicPending = false
             if hearts < 3 {
-                guard chats < 25 else { return Decision(.pause, "聊天已达25次上限，请人工检查") }
+                if stagnantTopics >= 3 || chats >= 25 {
+                    let reason = stagnantTopics >= 3 ? "连续3次聊天爱心无进展" : "聊天已达25次上限"
+                    if autoSwitch, let bye = find("一会儿再见") {
+                        awaitingDeparture = true
+                        phase = .switching
+                        return tap(bye, "\(name)：\(reason)，跳过此人并告别")
+                    }
+                    return Decision(.pause, "\(name)：\(reason)，请检查爱心或导出日志")
+                }
                 guard let chat = find("和他聊聊") else { return Decision(.pause, "未满心，但没有聊天按钮") }
                 chats += 1; phase = .chat
                 return tap(chat, "\(name)：\(hearts)/3心，打开聊天")
             }
-            if let intel = find("打听情报") {
+            // Replenishing hearts can expose the same action indefinitely.
+            if intelAttempts < 2, let intel = find("打听情报") {
+                intelAttempts += 1
                 phase = .intelligence
-                return tap(intel, "\(name)：打听情报并跳过", skip: true)
+                return tap(intel, "\(name)：打听情报并跳过（第\(intelAttempts)次）", skip: true)
             }
             if let quiz = find("好感度问答") {
                 guard answers < 5 else { return Decision(.pause, "问答次数异常，已停止") }
@@ -189,19 +220,22 @@ public struct Engine {
                     return tap(action, "\(name)：主动比美")
                 }
             }
+            let completion = intelAttempts >= 2 && find("打听情报") != nil ? "情报已尝试两次，跳过剩余情报" : "全部完成"
             // All tasks done — auto-switch to next character if enabled
             if autoSwitch {
                 if let bye = find("一会儿再见") {
+                    awaitingDeparture = true
                     phase = .switching
-                    return tap(bye, "\(name)：全部完成，点击一会儿再见后闲逛")
+                    return tap(bye, "\(name)：\(completion)，点击一会儿再见后闲逛")
                 }
-                return Decision(.done, "\(name)：全部完成，但没有一会儿再见按钮")
+                return Decision(.done, "\(name)：\(completion)，但没有一会儿再见按钮")
             }
-            return Decision(.done, "\(name)：三颗心已满，情报、问答、跳舞和比美已处理，停止")
+            return Decision(.done, "\(name)：三颗心已满，\(completion)，停止")
         case .topics:
             guard phase == .chat else { return Decision(.pause, "聊天阶段与画面不一致") }
             if let topic = o.buttons.first(where: { b in guide.topics.contains { normalize($0) == normalize(b.text) } }) {
                 rerolls = 0
+                topicPending = true
                 return tap(topic, "\(name)：聊\(topic.text)，直接跳过", skip: true)
             }
             guard rerolls < 8, let back = find("返回") else { return Decision(.pause, "连续没有偏好话题，停止等待人工处理") }

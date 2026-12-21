@@ -84,6 +84,8 @@ struct ContentView: View {
                 HStack {
                     Text("操作记录").font(.headline)
                     Spacer()
+                    Button("导出日志") { model.exportLogs() }.font(.caption).disabled(model.running)
+                        .help("暂停或停止后，保存最近的操作与识别记录")
                     Button("打开记录") { model.openLogs() }.font(.caption)
                 }
                 ScrollView {

@@ -297,7 +297,18 @@ public final class VisionReader {
         let badgeCenter = lines.first { $0.confidence >= 0.25 && $0.center.x > 0.48 && (0.66...0.82).contains($0.center.y) && database.badgeName(from: $0.text) != nil }?.center.y
         let wide = Double(image.width) / Double(image.height) > 0.52
         let centerY = wide ? badgeCenter.map { $0 - 0.091 * Double(image.width) / Double(image.height) } ?? 0.684 : 0.684
-        return try PixelImage(image).heartScores(centerY: centerY)
+        let pixels = try PixelImage(image)
+        let scores = pixels.heartScores(centerY: centerY)
+        // A slight crop or badge offset can put a patch on the outline.
+        // Require two nearby complete rows; never combine peaks across different rows.
+        guard HeartClassifier.count(scores: scores) == 2, badgeCenter != nil else { return scores }
+        let step = 0.005 * Double(image.width) / Double(image.height)
+        for direction in [-1.0, 1.0] {
+            let near = pixels.heartScores(centerY: centerY + direction * step)
+            let far = pixels.heartScores(centerY: centerY + direction * step * 2)
+            if near.allSatisfy({ $0 > 0.90 }), far.allSatisfy({ $0 > 0.90 }) { return near }
+        }
+        return scores
     }
     private func textImage(_ image: CGImage, minimumWidth: Int) -> CGImage {
         guard image.width < minimumWidth else { return image }
